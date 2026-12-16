@@ -7,6 +7,15 @@ std::string env(const char *k, const char *def = "") {
     return (v && *v) ? v : def;
 }
 
+std::string
+welcomePage(WebLogin &login, std::string sid) {
+    WebLogin::Session s  = login.getSessionFromCookie(sid);
+    return login.page("<h1>Hello, " + login.htmlEscape(s._name) + "!</h1><p>Signed in via " +
+                      login.htmlEscape(s._provider) + " as " + login.htmlEscape(s._email) +
+                      ".</p><p><a href='/logout'>Log out</a></p>" +
+                      "<p><a href='/page2'>Page 2</a>");
+}
+
 int main(int argc, char **argv) {
     httplib::Server svr;
     WebLogin login;
@@ -25,7 +34,26 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    login.start(svr);
+    // Home: greet the user by name if logged in, otherwise show login options.
+    svr.Get("/", [&](const httplib::Request &req, httplib::Response &res) {
+        auto sid = login.getCookie(req, "sid");
+        login.purgeExpired();
+        if (!sid.empty() && login.hasSessions())
+            res.set_content(welcomePage(login, sid), "text/html; charset=utf-8");
+        else
+            res.set_content(login.loginPage(), "text/html; charset=utf-8");
+    });
+
+    svr.Get("/page2", [&](const httplib::Request &req, httplib::Response &res) {
+        auto sid = login.getCookie(req, "sid");
+        if (!sid.empty()) {
+            WebLogin::Session s = login.getSessionFromCookie(sid);
+            res.set_content("Session has name " + s._name + "<p>" +
+                            "<a href='/'>Back home</a><p>", "text/html; charset=utf-8");
+        }
+    });
+
+    login.start(svr, "/");
 
     return 0;
 }

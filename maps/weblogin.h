@@ -60,6 +60,9 @@ public:
     std::chrono::minutes STATE_TTL;
     std::chrono::minutes SESSION_TTL;
 
+    // where to resume after authentication completes
+    std::string _nextUrl;
+
     std::string randomHex(size_t bytes = 32);
 
     std::string urlEncode(const std::string &s);
@@ -82,13 +85,17 @@ public:
 
     std::string welcomePage(const Session &s);
 
+    bool hasSessions();
+
+    Session getSessionFromCookie(std::string cookie);
+
     WebLogin();
 
     void enableProvider( std::string provider,
                          std::string clientId,
                          std::string clientSecret);
 
-    void start(httplib::Server &server);
+    void start(httplib::Server &server, std::string nextUrl);
 
     static const char *STYLE;
 };

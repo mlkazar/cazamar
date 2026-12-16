@@ -132,6 +132,11 @@ WebLogin::purgeExpired() {  // call with mu held
         it = (it->second._expires < now) ? _pending.erase(it) : std::next(it);
 }
 
+bool
+WebLogin::hasSessions() {
+    return _sessions.size() > 0;
+}
+
 // ---------- pages ------------------------------------------------------------
 
 const char *WebLogin::STYLE =
@@ -153,13 +158,6 @@ WebLogin::loginPage(const std::string &msg) {
     for (auto &[id, p] : _providers)
         b += "<a class=btn href='/login/" + id + "'>Sign in with " + htmlEscape(p._label) + "</a>";
     return page(b);
-}
-
-std::string
-WebLogin::welcomePage(const Session &s) {
-    return page("<h1>Hello, " + htmlEscape(s._name) + "!</h1><p>Signed in via " +
-                htmlEscape(s._provider) + " as " + htmlEscape(s._email) +
-                ".</p><p><a href='/logout'>Log out</a></p>");
 }
 
 // ---------- main -------------------------------------------------------------
@@ -194,25 +192,32 @@ WebLogin::enableProvider(std::string provider, std::string clientId, std::string
     }
 }
 
+WebLogin::Session
+WebLogin::getSessionFromCookie(std::string cookie) {
+    {
+        Session info;
+        std::lock_guard<std::mutex> lk(_mu);
+        auto it = _sessions.find(cookie);
+        if (it == _sessions.end()) {
+            Session dummySession;
+            return dummySession;
+        }
+
+        // otherwise return the logged in info
+        info = _sessions[cookie];
+        return info;
+    }
+}
+
 uint32_t
 WebLogin::providerCount() {
     return _providers.size();
 }
 
 void
-WebLogin::start(httplib::Server &svr) {
+WebLogin::start(httplib::Server &svr, std::string nextUrl) {
 
-  // Home: greet the user by name if logged in, otherwise show login options.
-  svr.Get("/", [&](const httplib::Request &req, httplib::Response &res) {
-      auto sid = getCookie(req, "sid");
-      std::lock_guard<std::mutex> lk(_mu);
-      purgeExpired();
-      auto it = _sessions.find(sid);
-      if (!sid.empty() && it != _sessions.end())
-          res.set_content(welcomePage(it->second), "text/html; charset=utf-8");
-      else
-          res.set_content(loginPage(), "text/html; charset=utf-8");
-  });
+    _nextUrl = nextUrl;
 
   // Start login: redirect to the provider's authorization endpoint.
   svr.Get("/login/:provider", [&](const httplib::Request &req, httplib::Response &res) {
@@ -323,7 +328,7 @@ WebLogin::start(httplib::Server &svr) {
     }
     res.set_header("Set-Cookie", "sid=" + sid + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=3600" +
                                      (_secureCookie ? "; Secure" : ""));
-    res.set_redirect("/");
+    res.set_redirect(_nextUrl);
   });
 
   svr.Get("/logout", [&](const httplib::Request &req, httplib::Response &res) {
@@ -333,7 +338,7 @@ WebLogin::start(httplib::Server &svr) {
           _sessions.erase(sid);
       }
       res.set_header("Set-Cookie", "sid=; Path=/; HttpOnly; Max-Age=0");
-      res.set_redirect("/");
+      res.set_redirect(_nextUrl);
   });
 
   std::cout << "Listening on 0.0.0.0:" << _port << " (_baseUrl=" << _baseUrl << ")\n";
