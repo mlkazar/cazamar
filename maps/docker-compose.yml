@@ -1,0 +1,31 @@
+services:
+  fdb-server:
+    image: foundationdb/foundationdb:7.3.77
+    container_name: fdb-server
+    stop_grace_period: 30s
+    environment:
+      - FDB_NETWORKING_MODE=container
+    volumes:
+      - fdb-data:/var/fdb
+
+  dev:
+    image: maps-fdb:7.3.77
+    container_name: maps-dev
+    depends_on:
+      - fdb-server
+    env_file:
+      - /Users/kazar/src/login-app-include.txt
+    environment:
+      - FDB_CLUSTER_FILE=/var/fdb/fdb.cluster
+      - FDB_ADDITIONAL_SERVER_ARGS=--knob_use_o_direct=0
+#include /Users/kazar/src/login-app-include.txt
+    volumes:
+      - .:/workspace
+      - fdb-data:/var/fdb
+    ports:
+      - "7701:7701"
+    stdin_open: true
+    tty: true
+
+volumes:
+  fdb-data:

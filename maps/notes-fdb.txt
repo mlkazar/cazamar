@@ -1,0 +1,47 @@
+create a development image from Dockerfile:
+  docker build -t maps-fdb:7.3.77 .
+
+run my image in a container:
+  docker run --rm -it -v "$(pwd):/workspace" maps-fdb:7.3.77
+note that --rm is autoremove container on exit, -it is interactive+terminal -v creates volume
+
+create a virtual network:
+  docker network create fdb-net
+
+Start the matching 7.3.77 FoundationDB server, from foundationdb site
+  docker run -d --name fdb-server --network fdb-net \
+    -e FDB_NETWORKING_MODE=container \
+    foundationdb/foundationdb:7.3.77
+
+Copy the auto-generated fdb.cluster file into your /Users/kazar/maps folder
+  docker cp fdb-server:/var/fdb/fdb.cluster /Users/kazar/maps/fdb.cluster
+
+# same as previous only use same network as foundationdb
+  docker run --rm -it --network fdb-net -v "$(pwd):/workspace" maps-fdb:7.3.77
+
+run the yaml file to start everything:
+  docker compose run --service-ports --rm dev
+
+stop everything
+  docker compose down -v
+
+watch for
+  docker container ls
+
+compile test program
+  g++ -g -std=c++20 test_fdb.cc -lfdb_c -pthread -o test_fdb
+  g++ -g -std=c++20 srv.cc -lfdb_c -pthread -lssl -lcrypto -o srv
+
+Look at processes
+  docker exec fdb-server ps aux
+
+create database
+  docker exec -it fdb-server fdbcli -C /var/fdb/fdb.cluster --exec "configure new single ssd"
+  docker exec -it fdb-server fdbcli --exec "configure new single memory"
+
+possible locations /etc/foundationdb/fdb.cluster /var/fdb/fdb.cluster  /var/fdb/shared/fdb.cluster
+
+Note that foundationdb/foundationdb:7.3.77 is downloaded automatically
+when creating the dev docker image.  But if necessary, you can
+download it explicitly via:
+  docker pull foundationdb/foundationdb:7.3.77
