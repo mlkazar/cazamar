@@ -13,7 +13,8 @@ welcomePage(WebLogin &login, std::string sid) {
     return login.page("<h1>Hello, " + login.htmlEscape(s._name) + "!</h1><p>Signed in via " +
                       login.htmlEscape(s._provider) + " as " + login.htmlEscape(s._email) +
                       ".</p><p><a href='/logout'>Log out</a></p>" +
-                      "<p><a href='/page2'>Page 2</a>");
+                      "<p><a href='/page2'>Page 2</a>" +
+                      "<p><a href='/page3'>Page 3</a>");
 }
 
 int main(int argc, char **argv) {
@@ -48,9 +49,39 @@ int main(int argc, char **argv) {
         auto sid = login.getCookie(req, "sid");
         if (!sid.empty()) {
             WebLogin::Session s = login.getSessionFromCookie(sid);
-            res.set_content("Session has name " + s._name + "<p>" +
+            res.set_content("Session has name " + s._name + "Google test <p>" +
                             "<a href='/'>Back home</a><p>", "text/html; charset=utf-8");
         }
+    });
+
+    svr.Get("/getPlaces", [&](const httplib::Request &req, httplib::Response &res) {
+        auto sid = login.getCookie(req, "sid");
+        res.set_content(std::string(
+            R"([{ "id": "a", "name": "Site A", "lat": 40.54, "lng": -80.18 },)") +
+                        R"({ "id": "b", "name": "Site B", "lat": 40.60, "lng": -80.10 })" +
+                        "]", "application/json");
+    });
+
+    svr.Get("/page3", [&](const httplib::Request &req, httplib::Response &res) {
+        auto sid = login.getCookie(req, "sid");
+        if (!sid.empty()) {
+            WebLogin::Session s = login.getSessionFromCookie(sid);
+            res.set_file_content("map.html");
+        }
+    });
+
+    svr.Get("/addPressed", [&](const httplib::Request &req, httplib::Response &res) {
+        auto sid = login.getCookie(req, "sid");
+        std::string id = req.get_param_value("label");
+        printf("in addpressed with %s\n", id.c_str());
+        res.set_content(std::string(R"(OK)"), "text/html; charset=utf-8");
+    });
+
+    svr.Get("/iconPressed", [&](const httplib::Request &req, httplib::Response &res) {
+        auto sid = login.getCookie(req, "sid");
+        std::string id = req.get_param_value("id");
+        res.set_content(std::string(R"(Received request for text for id )") + id,
+                        "application/json");
     });
 
     login.start(svr, "/");

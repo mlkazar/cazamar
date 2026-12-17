@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Button Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    #map { height: 100%; }
+    .container {
+	display: grid;
+	grid-template-columns: 80% 20%;
+	min-height: 100vh;
+    }
+    .map {
+	background-color: #f0f0ff;
+	padding: 20px;
+    }
+    .column {
+	background-color: #ffffff;
+	padding: 20px;
+    }
+  </style>
+</head>
+<body>
+This is some header text.  It will be at the top of the page.
+<div class="container">
+  <div id="map" style="height:100vh"></div>
+  <script type="module">
+    async function viewText(url) {
+	let resp = await fetch(url, { method: 'GET'});
+	column.innerHTML = await resp.text();
+    }
+
+    async function mapShortPressed(e) {
+	const lat = e.latlng.lat;
+	const lng = e.latlng.lng;
+	console.log(`tick at ${lat}.${lng}`);
+	const input = prompt("Name for new place:");
+	if (input !== null) {
+	    const parms = new URLSearchParams({
+		label: input,
+		lat: lat,
+		lng: lng
+	    });
+	    const result = await fetch(`/addPressed?${parms.toString()}`, {method: 'GET'});
+	    L.marker(e.latlng).addTo(map).bindTooltip(input);
+	}
+    }
+
+    const map = L.map('map').setView([40.54, -80.18], 11);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+	attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    map.on('click', (e) => mapShortPressed(e));
+
+    const response = await window.fetch("/getPlaces");
+    const places = await response.json();
+
+    places.forEach(p => {
+	L.marker([p.lat, p.lng]).addTo(map).bindTooltip(p.name)
+	    .on('click', () => viewText(`/iconPressed?id=${p.id}`));
+    });
+  </script>
+  <div id="column" style="height:100vh">
+    This is some text.  This is more text.  Let's see this wrapping.
+    Here is even more text. La di da. Over and over.  Over and over.  Over and over.
+  </div>
+</div>
+</body>
+</html>
