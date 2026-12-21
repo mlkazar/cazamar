@@ -6,7 +6,8 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    html, body { height: 100%; margin: 0; }
+    html { height: 100%; margin: 0; }
+    body { height: 100%; margin: 0; }
     #map { height: 100%; }
     .container {
 	display: grid;
@@ -17,6 +18,10 @@
 	background-color: #f0f0ff;
 	padding: 20px;
     }
+    .title {
+	text-align: center;
+	font-size: 2.5rem;
+    }
     .column {
 	background-color: #ffffff;
 	padding: 20px;
@@ -24,7 +29,9 @@
   </style>
 </head>
 <body>
-This is some header text.  It will be at the top of the page.
+<div class="title">
+  This is some header text.  It will be at the top of the page.
+</div>  
 <div class="container">
   <div id="map" style="height:100vh"></div>
   <script type="module">

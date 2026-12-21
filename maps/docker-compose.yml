@@ -5,8 +5,10 @@ services:
     stop_grace_period: 30s
     environment:
       - FDB_NETWORKING_MODE=container
+      - FDB_ADDITIONAL_SERVER_ARGS=--knob_use_o_direct=0
     volumes:
-      - fdb-data:/var/fdb
+      - fdb-cluster:/var/fdb
+      - fdb-data:/var/fdb/data
 
   dev:
     image: maps-fdb:7.3.77
@@ -17,11 +19,10 @@ services:
       - /Users/kazar/src/login-app-include.txt
     environment:
       - FDB_CLUSTER_FILE=/var/fdb/fdb.cluster
-      - FDB_ADDITIONAL_SERVER_ARGS=--knob_use_o_direct=0
 #include /Users/kazar/src/login-app-include.txt
     volumes:
       - .:/workspace
-      - fdb-data:/var/fdb
+      - fdb-cluster:/var/fdb
     ports:
       - "7701:7701"
     stdin_open: true
@@ -29,3 +30,4 @@ services:
 
 volumes:
   fdb-data:
+  fdb-cluster:
